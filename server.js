@@ -66,7 +66,13 @@ async function sendEmail(to, subject, html, attachments = []) {
   });
 
   const text = await response.text();
-  console.log("EMAIL RESPONSE:", text);
+console.log("EMAIL RESPONSE:", text);
+
+if (!response.ok) {
+  throw new Error(
+    `Resend email failed (${response.status}): ${text}`
+  );
+}
 }
 
 const r2Client = new S3Client({
@@ -4332,10 +4338,63 @@ if (wasAlreadyPaid) {
       });
 
       
-      console.log(
-        "✅ RECEIPT PROCESS COMPLETE:",
-        receiptNumber
-      );
+      
+try {
+  const amountText = Number(payment.amount).toFixed(2);
+
+  await sendEmail(
+    payment.email,
+    "Payment Confirmation - Heaven's Voices",
+    `
+      <h2>Thank you for your purchase!</h2>
+
+      <p>Your payment has been successfully processed.</p>
+
+      <p><strong>Product:</strong> ${productName}</p>
+      <p><strong>Amount paid:</strong> £${amountText}</p>
+      <p><strong>Receipt number:</strong> ${receiptNumber}</p>
+      <p><strong>Payment reference:</strong> ${payment.reference}</p>
+
+      <p>Your purchased access is now available
+      in your Speak to Heaven account.</p>
+
+      <p>
+        <a href="https://speaktoheaven.ai">
+          Visit Speak to Heaven
+        </a>
+      </p>
+
+      <p>Your payment receipt is attached as a PDF.</p>
+
+      <p>Thank you,<br>Heaven's Voices Support</p>
+    `,
+    [
+      {
+        filename: `${receiptNumber}.pdf`,
+        content: receiptPdf.toString("base64")
+      }
+    ]
+  );
+
+  console.log(
+    "✅ PAYMENT CONFIRMATION EMAIL REQUESTED:",
+    payment.email
+  );
+
+} catch (emailError) {
+  console.error(
+    "❌ PAYMENT CONFIRMATION EMAIL FAILED:",
+    emailError
+  );
+}
+
+console.log(
+  "✅ RECEIPT PROCESS COMPLETE:",
+  receiptNumber
+);
+
+
+
 
     } catch (receiptError) {
       console.error(
